@@ -1,7 +1,8 @@
+
 import { useEffect, useState } from "react";
 import "./App.css";
 
-const API_URL = "https://dealeros-9alx.onrender.com/api/disagreements/";
+const API_URL = "http://127.0.0.1:8000/api/disagreements/";
 
 function App() {
   const [org, setOrg] = useState("ORG-A");
@@ -19,27 +20,28 @@ function App() {
 
   // Fetch all records for summary cards
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
 
     const fetchAllDisagreements = async () => {
       setAllDisagreements([]);
 
       try {
-        const params = new URLSearchParams({ org });
-
-        const response = await fetch(`${API_URL}?${params.toString()}`, {
-          signal: controller.signal,
-        });
+        const response = await fetch(
+          `${API_URL}?${new URLSearchParams({ org })}`
+        );
 
         if (!response.ok) {
           throw new Error("Failed to fetch summary data");
         }
 
         const data = await response.json();
-        setAllDisagreements(data);
+
+        if (active) {
+          setAllDisagreements(data);
+        }
       } catch (err) {
-        if (err.name !== "AbortError") {
-          console.error("Summary fetch error:", err.message);
+        if (active) {
+          console.error(err.message);
         }
       }
     };
@@ -47,13 +49,13 @@ function App() {
     fetchAllDisagreements();
 
     return () => {
-      controller.abort();
+      active = false;
     };
   }, [org]);
 
   // Fetch filtered and sorted disagreements
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
 
     const fetchDisagreements = async () => {
       setLoading(true);
@@ -68,10 +70,7 @@ function App() {
         }
 
         const response = await fetch(
-          `${API_URL}?${params.toString()}`,
-          {
-            signal: controller.signal,
-          }
+          `${API_URL}?${params.toString()}`
         );
 
         if (!response.ok) {
@@ -79,13 +78,16 @@ function App() {
         }
 
         const data = await response.json();
-        setDisagreements(data);
+
+        if (active) {
+          setDisagreements(data);
+        }
       } catch (err) {
-        if (err.name !== "AbortError") {
+        if (active) {
           setError(err.message);
         }
       } finally {
-        if (!controller.signal.aborted) {
+        if (active) {
           setLoading(false);
         }
       }
@@ -94,7 +96,7 @@ function App() {
     fetchDisagreements();
 
     return () => {
-      controller.abort();
+      active = false;
     };
   }, [org, reason, sort]);
 
